@@ -1,0 +1,23 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "main": ".open-next/worker.js",
+  "name": "cs-control-browser",
+  "compatibility_date": "2026-11-01",
+  "compatibility_flags": [
+    // Enable Node.js APIs in the Workers runtime
+    "nodejs_compat",
+    // Allow the app to fetch public URLs
+    "global_fetch_strictly_public"
+  ],
+  "assets": {
+    "directory": ".open-next/assets",
+    "binding": "ASSETS"
+  },
+  "services": [
+    {
+      "binding": "WORKER_SELF_REFERENCE",
+      // must match the "name" above
+      "service": "cs-control-browser"
+    }
+  ]
+}

@@ -1,0 +1,33 @@
+External asset attribution — CS Controls Browser
+=================================================
+
+Downloaded assets integrated into this project (all CC0 / public domain dedications;
+no attribution legally required, listed here in good faith):
+
+Images
+------
+- "Pixel art compass" by hasumashi — https://opengameart.org/content/pixel-art-compass
+  Used as /assets/items/compass.png (32x32). License: CC0.
+- "16x16 Assorted RPG Icons" by Shade — https://opengameart.org/content/16x16-assorted-rpg-icons
+  Used as /assets/items/sword.png (16x16) and /assets/items/chest.png (16x16). License: CC0.
+- "16x16 RPG items" by Jetrel — https://opengameart.org/content/16x16-rpg-items
+  Used as /assets/items/book.png (16x16, "Published Controls" stat) and
+  /assets/items/gem.png (16x16, "Player Ratings" stat). License: CC0.
+
+Audio (transcoded to compact mono 22.05 kHz PCM WAV, silence-trimmed)
+-----
+- "GUI Sound Effects" by Lokif — https://opengameart.org/content/gui-sound-effects
+  positive.wav -> /sfx/ui-success.wav
+  negative.wav -> /sfx/ui-error.wav
+  License: CC0.
+  (UI button-click sounds were removed from the app; toast chimes only.)
+
+Fonts
+-----
+- Silkscreen by Jason Kottke — SIL Open Font License 1.1 (see public/fonts/). 
+
+Notes
+-----
+- No Minecraft / Mojang assets are used or redistributed. Pixel style is evoked
+  with original or CC0 assets only.
+- Kenney UI Pack - Pixel Adventure (CC0) was evaluated but not shipped.
