@@ -1,8 +1,17 @@
 # Minecraft Bedrock Controls Hub
 
+<p align="center">
+  <img src="https://i.ibb.co/Jw8wBTG1/cs-control-browser-keyart-png.png" alt="CS Controls Browser keyart — Browse · Explore · Control" width="720" />
+</p>
+<p align="center">
+  <img src="https://i.ibb.co/QFG0x6PS/cs-control-browser-logo-png.png" alt="CS Controls Browser logo" width="240" />
+</p>
+
+
 A mobile-first **Minecraft Bedrock Edition & Official Launcher Controls Marketplace** (`Panel A`) and **Developer Studio** (`Panel B`) built with Next.js App Router, Supabase PostgreSQL + Auth + Storage, and permanent OnlyFiles (`expire=0`) hybrid CDN storage.
 
-- **Production URL**: `https://cs-control-browser.vercel.app`
+- **Production URL**: [`cs-control-browser.vercel.app`](https://cs-control-browser.vercel.app)
+- **Cloudflare Worker (same app)**: [`cs-control-browser.joooaooo242.workers.dev`](https://cs-control-browser.joooaooo242.workers.dev) — custom domain `controls.craftstudios.site` (pending registrar NS change)
 - **Design System**: Authentic Minecraft Bedrock Ore UI & Official Launcher dark theme — **strictly zero glassmorphism**, solid opaque slate/obsidian panels, 3D beveled stone/emerald/gold buttons, pixel-inspired category icons, and a subtle Minecraft night-shadow animated hero backdrop.
 
 ## Key Features

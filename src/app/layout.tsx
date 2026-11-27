@@ -3,7 +3,13 @@ import './globals.css';
 import { AppProvider } from '@/components/providers/AppProvider';
 import SiteShell from '@/components/layout/SiteShell';
 
+const siteUrl =
+  process.env.NEXT_PUBLIC_SITE_URL ?? 'https://cs-control-browser.vercel.app';
+const socialImage =
+  'https://i.ibb.co/Jw8wBTG1/cs-control-browser-keyart-png.png';
+
 export const metadata: Metadata = {
+  metadataBase: new URL(siteUrl),
   title: 'CS Controls Browser — Minecraft Controls Marketplace & Studio',
   description:
     'CS Controls Browser: discover, download, rate, and publish pro Minecraft control configurations built for CS Launcher. Community marketplace + full Developer Studio.',
@@ -16,8 +22,24 @@ export const metadata: Metadata = {
     title: 'CS Controls Browser — Minecraft Controls Marketplace & Studio',
     description:
       'Discover, download, rate, and publish pro Minecraft control packs for CS Launcher.',
-    images: ['/images/banner-cs-control-browser.jpg'],
+    url: siteUrl,
+    siteName: 'CS Controls Browser',
+    images: [
+      {
+        url: socialImage,
+        width: 1672,
+        height: 941,
+        alt: 'CS Controls Browser — Browse, Explore, Control',
+      },
+    ],
     type: 'website',
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: 'CS Controls Browser — Minecraft Controls Marketplace & Studio',
+    description:
+      'Discover, download, rate, and publish pro Minecraft control packs for CS Launcher.',
+    images: [socialImage],
   },
 };
 
