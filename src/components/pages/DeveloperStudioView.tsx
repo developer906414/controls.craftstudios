@@ -17,8 +17,10 @@ import {
   FolderKanban,
   Image as ImageIcon,
   Link2,
+  Loader2,
   Plus,
   ShieldAlert,
+  Sparkles,
   Trash2,
   Upload,
   X,
@@ -36,6 +38,50 @@ import {
 } from '@/lib/types';
 
 type StudioTab = 'overview' | 'upload' | 'manage' | 'admin';
+
+/* ───────────── Puter.js (free AI image generation, no API key needed) ───────────── */
+declare global {
+  interface Window {
+    puter?: {
+      ai?: {
+        txt2img?: (
+          prompt: string,
+          options?: Record<string, unknown>
+        ) => Promise<{ src: string }>;
+      };
+      net?: {
+        fetch?: (url: string) => Promise<Response>;
+      };
+    };
+  }
+}
+
+let puterLoadPromise: Promise<void> | null = null;
+
+function loadPuter(): Promise<void> {
+  if (typeof window === 'undefined') {
+    return Promise.reject(new Error('Puter.js can only load in the browser.'));
+  }
+  if (window.puter?.ai?.txt2img) return Promise.resolve();
+  if (!puterLoadPromise) {
+    puterLoadPromise = new Promise<void>((resolve, reject) => {
+      const script = document.createElement('script');
+      script.src = 'https://js.puter.com/v2/';
+      script.async = true;
+      script.onload = () => resolve();
+      script.onerror = () => {
+        puterLoadPromise = null;
+        reject(
+          new Error(
+            'Could not load Puter.js from js.puter.com — check your internet connection.'
+          )
+        );
+      };
+      document.head.appendChild(script);
+    });
+  }
+  return puterLoadPromise;
+}
 
 export default function DeveloperStudioView() {
   const searchParams = useSearchParams();
@@ -109,6 +155,7 @@ export default function DeveloperStudioView() {
   const [formError, setFormError] = useState<string | null>(null);
   const [createdControl, setCreatedControl] =
     useState<PublicControlItem | null>(null);
+  const [autoGenerating, setAutoGenerating] = useState(false);
 
   // Edit Existing Control Modal State
   const [editingControl, setEditingControl] =
@@ -198,6 +245,116 @@ export default function DeveloperStudioView() {
     setFormError(null);
     setIconFile(file);
     setIconPreviewUrl(URL.createObjectURL(file));
+  };
+
+  // Builds the AI prompt from the control's own title, category and description
+  const buildAutoIconPrompt = () =>
+    [
+      `Minimalist square game-icon emblem for a Minecraft Bedrock control pack titled "${title.trim()}"`,
+      `category: ${category}`,
+      deviceType === 'tablet' ? 'tablet/palm-layout oriented' : null,
+      deviceType === 'universal' ? 'universal touch layout' : null,
+      shortDesc.trim() ? `what it is: ${shortDesc.trim().slice(0, 180)}` : null,
+      'bold flat colors with a subtle 3D bevel and crisp edges, single centered emblem on a dark obsidian background, high contrast, video-game pack icon style, no text, no letters, no words, no watermark',
+    ]
+      .filter(Boolean)
+      .join(', ');
+
+  // Auto-generates the pack icon with Puter.js AI (free, no API key) and
+  // normalizes it to a 512×512 PNG through a canvas (guaranteed upload-safe).
+  const generateAutoIcon = async () => {
+    if (autoGenerating) return;
+    if (!title.trim()) {
+      setFormError(
+        'Step 1: enter a control title first — the AI designs the logo from it.'
+      );
+      return;
+    }
+    setAutoGenerating(true);
+    setFormError(null);
+    try {
+      await loadPuter();
+      const puter = window.puter!;
+      const img = await puter.ai!.txt2img!(buildAutoIconPrompt(), {
+        width: 512,
+        height: 512,
+      });
+      const src = img?.src;
+      if (!src) {
+        throw new Error('Puter.js returned an empty result. Please try again.');
+      }
+
+      // Prefer data URIs (no network); otherwise fetch — Puter URLs are
+      // temporary, so the bytes are pulled immediately. puter.net.fetch is
+      // the CORS-free fallback when direct fetch is blocked.
+      let blob: Blob | null = null;
+      if (src.startsWith('data:')) {
+        blob = await (await fetch(src)).blob();
+      } else {
+        try {
+          blob = await (await fetch(src)).blob();
+        } catch {
+          if (puter.net?.fetch) {
+            blob = await (await puter.net.fetch(src)).blob();
+          } else {
+            throw new Error(
+              'Your browser blocked downloading the AI image. Please try again.'
+            );
+          }
+        }
+      }
+      if (!blob) {
+        throw new Error('Could not download the AI-generated image. Try again.');
+      }
+
+      // Normalize through a canvas → 512×512 PNG, ≤ 3 MB guaranteed
+      const bitmap = await createImageBitmap(blob);
+      const SIZE = 512;
+      const canvas = document.createElement('canvas');
+      canvas.width = SIZE;
+      canvas.height = SIZE;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) throw new Error('Canvas is not available in this browser.');
+      ctx.fillStyle = '#101117';
+      ctx.fillRect(0, 0, SIZE, SIZE);
+      const scale = Math.min(SIZE / bitmap.width, SIZE / bitmap.height);
+      const drawW = Math.max(1, Math.round(bitmap.width * scale));
+      const drawH = Math.max(1, Math.round(bitmap.height * scale));
+      ctx.drawImage(
+        bitmap,
+        Math.floor((SIZE - drawW) / 2),
+        Math.floor((SIZE - drawH) / 2),
+        drawW,
+        drawH
+      );
+      if (typeof bitmap.close === 'function') bitmap.close();
+
+      const outBlob = await new Promise<Blob>((resolve, reject) => {
+        canvas.toBlob(
+          (b) =>
+            b
+              ? resolve(b)
+              : reject(new Error('Could not encode the generated image.')),
+          'image/png'
+        );
+      });
+
+      const base = slugifyControlTitle(title) || 'control';
+      const file = new File([outBlob], `${base}-icon.png`, {
+        type: 'image/png',
+      });
+      setIconFile(file);
+      if (iconPreviewUrl?.startsWith('blob:')) URL.revokeObjectURL(iconPreviewUrl);
+      setIconPreviewUrl(URL.createObjectURL(file));
+    } catch (err) {
+      setFormError(
+        err instanceof Error
+          ? err.message
+          : 'AI icon generation failed. Please try again.'
+      );
+    } finally {
+      setAutoGenerating(false);
+    }
   };
 
   const handleSelectScreenshots = (files: FileList | null) => {
@@ -1103,6 +1260,41 @@ export default function DeveloperStudioView() {
                         pages, just like `pack_icon.png` in Minecraft!
                       </p>
                     </div>
+
+                    {/* AI Auto-Generate (Puter.js) */}
+                    <div className="flex flex-col sm:flex-row sm:items-center gap-2 pt-3 border-t border-[#26272f]">
+                      <button
+                        type="button"
+                        onClick={generateAutoIcon}
+                        disabled={autoGenerating}
+                        className="inline-flex shrink-0 items-center justify-center gap-2 px-3 py-2 text-[11px] font-extrabold uppercase tracking-wider text-[#08130a] bg-gradient-to-b from-[#8ee060] to-[#3c8527] border border-[#24531a] rounded-lg shadow-[0_2px_0_#24531a] transition-all hover:from-[#9df070] active:translate-y-[1px] active:shadow-none disabled:pointer-events-none disabled:opacity-60"
+                      >
+                        {autoGenerating ? (
+                          <Loader2 className="w-4 h-4 animate-spin" />
+                        ) : (
+                          <Sparkles className="w-4 h-4" />
+                        )}
+                        {autoGenerating
+                          ? 'AI is painting…'
+                          : iconFile
+                            ? 'Regenerate with AI'
+                            : 'Auto-Generate Icon (AI)'}
+                      </button>
+                      <p className="text-[10px] leading-snug text-slate-500">
+                        Designs a 512×512 square icon from your{' '}
+                        <span className="text-slate-300 font-semibold">
+                          title, category &amp; description
+                        </span>{' '}
+                        using free{' '}
+                        <span className="text-[#8ee060] font-bold">Puter.js</span>{' '}
+                        AI — no API key, no upload needed. 5–20 seconds.
+                      </p>
+                    </div>
+                    {autoGenerating ? (
+                      <p className="text-[10px] text-[#ffd94a] animate-pulse">
+                        Generating with Puter.js AI — do not close this tab…
+                      </p>
+                    ) : null}
                   </div>
 
                   {/* 6. Optional Gallery Screenshots */}
