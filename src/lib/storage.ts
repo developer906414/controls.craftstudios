@@ -1,5 +1,6 @@
 import crypto from 'crypto';
 import { createAdminSupabaseClient } from './supabase/server';
+import { uploadImageToImgBB } from './imgbb';
 
 const ONLYFILES_UPLOAD_URL =
   process.env.ONLYFILES_API_URL || 'https://api.onlyfiles.com/v1/upload';
@@ -110,6 +111,8 @@ export interface HybridStorageUploadResult {
   onlyfilesPreviewName: string | null;
   supabaseFilePath: string | null;
   supabasePreviewPath: string | null;
+  /** Permanent ImgBB CDN URL for the preview image; null when ImgBB is unavailable. */
+  imgbbPreviewUrl: string | null;
 }
 
 /**
@@ -139,7 +142,7 @@ export async function uploadControlAssetsHybrid(params: {
 
   const admin = createAdminSupabaseClient();
 
-  const [ofPreviewSettled, sbPreviewSettled, ofJsonSettled, sbJsonSettled] =
+  const [ofPreviewSettled, sbPreviewSettled, ofJsonSettled, sbJsonSettled, imgbbPreviewSettled] =
     await Promise.allSettled([
       uploadToOnlyFilesPermanent(previewBuffer, previewFilename, previewMime),
       admin.storage.from('control-previews').upload(sbPreviewPath, previewBuffer, {
@@ -155,7 +158,11 @@ export async function uploadControlAssetsHybrid(params: {
             upsert: true,
           })
         : Promise.resolve(null),
+      uploadImageToImgBB(previewBuffer, previewFilename),
     ]);
+
+  const imgbbPreview =
+    imgbbPreviewSettled.status === 'fulfilled' ? imgbbPreviewSettled.value : null;
 
   const ofPreview =
     ofPreviewSettled.status === 'fulfilled' ? ofPreviewSettled.value : null;
@@ -171,7 +178,7 @@ export async function uploadControlAssetsHybrid(params: {
     sbJsonSettled.value !== null &&
     !sbJsonSettled.value.error;
 
-  const hasPreview = Boolean(ofPreview || sbPreviewOk);
+  const hasPreview = Boolean(ofPreview || sbPreviewOk || imgbbPreview);
   const hasJson = jsonBuffer ? Boolean(ofJson || sbJsonOk) : true;
 
   if (!hasPreview || !hasJson) {
@@ -200,6 +207,7 @@ export async function uploadControlAssetsHybrid(params: {
     onlyfilesPreviewName: ofPreview?.name ?? null,
     supabaseFilePath: jsonBuffer && sbJsonOk ? sbJsonPath : null,
     supabasePreviewPath: sbPreviewOk ? sbPreviewPath : null,
+    imgbbPreviewUrl: imgbbPreview?.url ?? null,
   };
 }
 
@@ -219,6 +227,16 @@ export async function uploadMediaAssetPermanent(params: {
   const prefix = kind === 'avatar' ? 'avt' : kind === 'icon' ? 'ico' : 'scr';
   const assetId = `${prefix}_${crypto.randomBytes(5).toString('hex')}`;
   const filename = `${assetId}.${ext}`;
+
+  // Primary path: ImgBB CDN — fast, permanent, works everywhere.
+  // Falls through to the hybrid Supabase/OnlyFiles path on any ImgBB failure.
+  try {
+    const imgbb = await uploadImageToImgBB(buffer, filename);
+    return { assetId, url: imgbb.url };
+  } catch {
+    // fall through to hybrid storage below
+  }
+
   const bucket = kind === 'avatar' ? 'avatars' : 'control-media';
   const sbPath = `${userId}/${filename}`;
 

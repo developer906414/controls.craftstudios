@@ -20,6 +20,7 @@ import {
   uploadMediaAssetPermanent,
   uploadToOnlyFilesPermanent,
 } from '@/lib/storage';
+import { uploadImageToImgBB } from '@/lib/imgbb';
 import {
   createAdminSupabaseClient,
   getAuthenticatedUser,
@@ -249,12 +250,13 @@ export async function PATCH(
       const ownerId = row.user_id || user.id;
       const previewFilename = `${row.id}.${pVal.ext}`;
       const sbPreviewPath = `${ownerId}/${previewFilename}`;
-      const [ofP, sbP] = await Promise.allSettled([
+      const [ofP, sbP, imgbbP] = await Promise.allSettled([
         uploadToOnlyFilesPermanent(pBuf, previewFilename, pVal.mime),
         admin.storage.from('control-previews').upload(sbPreviewPath, pBuf, {
           contentType: pVal.mime,
           upsert: true,
         }),
+        uploadImageToImgBB(pBuf, previewFilename),
       ]);
       if (ofP.status === 'fulfilled') {
         updates.onlyfiles_preview_id = ofP.value.id;
@@ -264,7 +266,10 @@ export async function PATCH(
         updates.supabase_preview_path = sbPreviewPath;
       }
       updates.preview_size_bytes = pBuf.byteLength;
-      updates.preview_url = `${origin}/api/v1/cdn/previews/${row.id}.${pVal.ext}`;
+      updates.preview_url =
+        imgbbP.status === 'fulfilled'
+          ? imgbbP.value.url
+          : `${origin}/api/v1/cdn/previews/${row.id}.${pVal.ext}`;
     }
 
     // Optional replacement icon

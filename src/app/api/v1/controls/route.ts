@@ -479,7 +479,9 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const previewUrl = `${origin}/api/v1/cdn/previews/${shortId}.${previewValidation.ext}`;
+  const previewUrl =
+    storageRes.imgbbPreviewUrl ??
+    `${origin}/api/v1/cdn/previews/${shortId}.${previewValidation.ext}`;
   const cdnDownloadUrl = cleanJsonBuffer
     ? `${origin}/api/v1/cdn/files/${shortId}.json`
     : externalDownloadUrl!;

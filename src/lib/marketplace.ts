@@ -30,7 +30,11 @@ export function formatControlRow(
     ? previewExt
     : 'png';
 
-  const previewUrl = `${origin}/api/v1/cdn/previews/${row.id}.${safeExt}`;
+  // Prefer the permanently hosted URL stored on the row (ImgBB), fall back to the CDN route.
+  const storedPreview = row.preview_url?.trim() || '';
+  const previewUrl = /^https?:\/\//i.test(storedPreview)
+    ? rewriteLocalCdnOrigin(storedPreview, origin)
+    : `${origin}/api/v1/cdn/previews/${row.id}.${safeExt}`;
   const cdnJsonUrl = `${origin}/api/v1/cdn/files/${row.id}.json`;
 
   const effectiveDownloadUrl =
